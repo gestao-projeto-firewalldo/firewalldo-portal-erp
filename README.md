@@ -79,3 +79,11 @@ A busca geral procura campos por nome/descrição e atalhos por nome/URL; a busc
 Nova tarefa agora começa em Backlog, aberta para Qualquer pessoa, sem responsáveis ou candidatos pré-selecionados. Coluna de entrada distingue Backlog — aguardar aceites de A fazer — atribuir responsáveis. A tarefa pode ser criada sem vincular pessoas; só vai para A fazer após completar o número de aceites definido em Vagas necessárias para iniciar. Quem preferir atribuir diretamente escolhe A fazer e os responsáveis. Se tentar salvar A fazer sem responsáveis, Colocar no Backlog muda o modo e limpa a mensagem de atribuição antes de salvar. O formulário é compartilhado pelo Início e pelos Projetos.
 
 A seleção de convidados continua separada dos aceites e pode exceder as vagas. Trocar uma nova tarefa de A fazer para Backlog converte os responsáveis selecionados em candidatos, sem confirmar aceite. Tarefas existentes, seus aceites, a Agenda, o Driver e a API permanecem preservados; não há migração de banco nesta versão.
+
+## Revisão 1.2.05 — detalhes e edição de ideias
+
+Clique no cartão da ideia ou em **Ver detalhes** para abrir a descrição integral, com quebras de linha, categoria, status, autor, data e votos. Na janela, **Editar ideia** permite alterar título, descrição e categoria. O autor edita as próprias ideias e administradores editam qualquer uma; as regras também são verificadas pela API. Cancelar descarta o rascunho. Os controles existentes de voto, status, exclusão e transformação em tarefa continuam independentes da abertura do cartão.
+
+Publique a API atualizada antes do portal. A revisão preserva o tema misto da 1.1.18 e a remoção de “Seguir o sistema” da 1.1.19.
+
+Numeração das revisões: de 01 a 15. Após 1.2.15, o próximo ciclo começa em 1.3.01.

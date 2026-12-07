@@ -12,6 +12,8 @@ import {
   Lightbulb,
   MoreVertical,
   Plus,
+  Pencil,
+  Save,
   Send,
   Share2,
   Sparkles,
@@ -53,6 +55,8 @@ export default function Ideas() {
   const q = useQuery(() => ideasService.list());
   const { membersById } = useSession();
   const [creating, setCreating] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = q.data?.find((idea) => idea.id === selectedId);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('todos');
   const [cat, setCat] = useState<IdeaCategory | ''>('');
@@ -116,17 +120,18 @@ export default function Ideas() {
         {(d) => (
           <div className="ideas-grid">
             {apply(d).map((i) => (
-              <IdeaCard key={i.id} idea={i} authorName={membersById[i.authorId]?.name} author={membersById[i.authorId]} />
+              <IdeaCard key={i.id} idea={i} authorName={membersById[i.authorId]?.name} author={membersById[i.authorId]} onOpen={() => setSelectedId(i.id)} />
             ))}
           </div>
         )}
       </Async>
-      {creating && <NewIdeaModal onClose={() => setCreating(false)} />}
+      {creating && <IdeaEditor onClose={() => setCreating(false)} />}
+      {selected && <IdeaDetail key={selected.id} idea={selected} onClose={() => setSelectedId(null)} />}
     </div>
   );
 }
 
-function IdeaCard({ idea, author, authorName }: { idea: Idea; author?: ReturnType<typeof useSession>['members'][number]; authorName?: string }) {
+function IdeaCard({ idea, author, authorName, onOpen }: { idea: Idea; onOpen: () => void; author?: ReturnType<typeof useSession>['members'][number]; authorName?: string }) {
   const { can } = useSession();
   const openTask = useTaskEditor();
   const toast = useToast();
@@ -144,7 +149,20 @@ function IdeaCard({ idea, author, authorName }: { idea: Idea; author?: ReturnTyp
   const StIcon = statusIcon[idea.status];
 
   return (
-    <article className={cx('card idea-card', idea.status === 'arquivada' && 'archived')}>
+    <article
+      className={cx('card idea-card idea-card-open', idea.status === 'arquivada' && 'archived')}
+      tabIndex={0}
+      aria-label={`Abrir ideia: ${idea.title}`}
+      onClick={(event) => {
+        if (!(event.target as HTMLElement).closest('button, a, input, [role="dialog"], .idea-menu')) onOpen();
+      }}
+      onKeyDown={(event) => {
+        if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          onOpen();
+        }
+      }}
+    >
       {confirmDelete && (
         <ConfirmDialog
           title="Excluir ideia"
@@ -204,7 +222,8 @@ function IdeaCard({ idea, author, authorName }: { idea: Idea; author?: ReturnTyp
       </div>
       <div className="idea-body">
         <h3>{idea.title}</h3>
-        <p className="muted clamp-2">{idea.description}</p>
+        <p className="muted clamp-2">{idea.description || 'Sem descrição.'}</p>
+        <button className="btn idea-details-link" onClick={onOpen}>Ver detalhes <ArrowUpRight size={16} /></button>
         <div className="idea-row">
           <span className="row" style={{ gap: 10 }}>
             <CatIcon size={20} style={{ color: 'var(--primary-text)' }} /> {ideaCategoryLabel[idea.category]}
@@ -227,20 +246,62 @@ function IdeaCard({ idea, author, authorName }: { idea: Idea; author?: ReturnTyp
   );
 }
 
-function NewIdeaModal({ onClose }: { onClose: () => void }) {
+function IdeaDetail({ idea, onClose }: { idea: Idea; onClose: () => void }) {
+  const { me, can, membersById } = useSession();
+  const [editing, setEditing] = useState(false);
+  const author = membersById[idea.authorId];
+  const editable = me?.id === idea.authorId || can('tarefas.editar_todas');
+  const CatIcon = ideaCategoryIcon[idea.category];
+  const StIcon = statusIcon[idea.status];
+
+  if (editing && editable) return <IdeaEditor idea={idea} onClose={() => setEditing(false)} />;
+
+  return (
+    <Modal open onClose={onClose} title="Detalhes da ideia" width={800}
+      icon={<span className="icon-tile"><Lightbulb /></span>}
+      footer={<>
+        <button className="btn" onClick={onClose}>Fechar</button>
+        {editable && <button className="btn primary" onClick={() => setEditing(true)}><Pencil /> Editar ideia</button>}
+      </>}
+    >
+      <div className="idea-detail">
+        <h2>{idea.title}</h2>
+        <div className="idea-detail-meta">
+          <span className="row"><CatIcon size={18} /> {ideaCategoryLabel[idea.category]}</span>
+          <span className="row"><StIcon size={18} /> {ideaStatusLabel[idea.status]}</span>
+          <span className="row"><ThumbsUp size={18} /> {idea.votes} {idea.votes === 1 ? 'voto' : 'votos'}</span>
+        </div>
+        <div className="idea-detail-meta muted">
+          <span className="row">{author && <Avatar member={author} size={32} />} {author?.name ?? 'Autor indisponível'}</span>
+          <span className="row"><CalendarDays size={18} /> Criada em {shortDate(idea.createdAt)}</span>
+        </div>
+        <section className="idea-detail-description" aria-label="Descrição completa">
+          <h3>Descrição</h3>
+          <p>{idea.description || 'Esta ideia ainda não tem descrição.'}</p>
+        </section>
+      </div>
+    </Modal>
+  );
+}
+
+function IdeaEditor({ idea, onClose }: { idea?: Idea; onClose: () => void }) {
   const toast = useToast();
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<IdeaCategory>('video');
+  const [title, setTitle] = useState(idea?.title ?? '');
+  const [description, setDescription] = useState(idea?.description ?? '');
+  const [category, setCategory] = useState<IdeaCategory>(idea?.category ?? 'video');
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
-    if (title.trim().length < 4) return setErr('Dê um título com pelo menos 4 caracteres.');
+    if (saving) return;
+    if (title.trim().length < 3) return setErr('Dê um título com pelo menos 3 caracteres.');
+    setErr('');
     setSaving(true);
     try {
-      await ideasService.create({ title: title.trim(), description: description.trim(), category });
-      toast({ tone: 'success', title: 'Ideia registrada', description: title });
+      const input = { title: title.trim(), description: description.trim(), category };
+      if (idea) await ideasService.update(idea.id, input);
+      else await ideasService.create(input);
+      toast({ tone: 'success', title: idea ? 'Ideia atualizada' : 'Ideia registrada', description: title });
       onClose();
     } catch(error) { setErr((error as Error).message); }
     finally { setSaving(false); }
@@ -249,17 +310,17 @@ function NewIdeaModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       open
-      onClose={onClose}
-      title="Nova ideia"
+      onClose={() => { if (!saving) onClose(); }}
+      title={idea ? 'Editar ideia' : 'Nova ideia'}
       error={err}
-      subtitle="Compartilhe uma proposta de conteúdo ou melhoria com a equipe."
+      subtitle={idea ? 'Atualize o título, a descrição e a categoria.' : 'Compartilhe uma proposta de conteúdo ou melhoria com a equipe.'}
       icon={<span className="icon-tile"><Lightbulb /></span>}
-      width={560}
+      width={720}
       footer={
         <>
-          <button className="btn" onClick={onClose}>Cancelar</button>
+          <button className="btn" onClick={onClose} disabled={saving}>Cancelar</button>
           <button className="btn primary" onClick={save} disabled={saving}>
-            {saving ? <span className="spinner" /> : <Send />} Registrar
+            {saving ? <span className="spinner" /> : idea ? <Save /> : <Send />} {idea ? 'Salvar alterações' : 'Registrar'}
           </button>
         </>
       }
@@ -267,11 +328,11 @@ function NewIdeaModal({ onClose }: { onClose: () => void }) {
       <div className="form-grid">
         <div className="field full">
           <label htmlFor="i-t">Título *</label>
-          <input id="i-t" className="input" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input id="i-t" className="input" maxLength={200} disabled={saving} autoFocus value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
         <div className="field full">
           <label htmlFor="i-d">Descrição</label>
-          <textarea id="i-d" className="textarea" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Qual é a proposta? Para quem?" />
+          <textarea id="i-d" className="textarea idea-editor-description" maxLength={12000} disabled={saving} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Qual é a proposta? Para quem?" />
         </div>
         <div className="field full">
           <span className="label">Categoria</span>
@@ -279,7 +340,7 @@ function NewIdeaModal({ onClose }: { onClose: () => void }) {
             {(Object.keys(ideaCategoryLabel) as IdeaCategory[]).map((k) => {
               const I = ideaCategoryIcon[k];
               return (
-                <button key={k} type="button" className={cx('chip', category === k && 'active')} onClick={() => setCategory(k)}>
+                <button key={k} type="button" disabled={saving} aria-pressed={category === k} className={cx('chip', category === k && 'active')} onClick={() => setCategory(k)}>
                   <I size={16} /> {ideaCategoryLabel[k]}
                 </button>
               );

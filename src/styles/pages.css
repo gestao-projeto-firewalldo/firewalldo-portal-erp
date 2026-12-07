@@ -2279,3 +2279,22 @@ div.quick.empty { cursor: default; }
 .driver-image-editor > div { flex:1 1 180px;min-width:0; }
 .driver-image-editor p { line-height:1.5;margin:9px 0 0; }
 @media(max-width:600px){.driver-toolbar > .grow{flex-basis:100%}.driver-filter-options{right:auto;left:0}.driver-field-head{padding:16px;gap:12px}.driver-field-info{flex-basis:calc(100% - 80px)}.driver-actions{width:100%}.driver-local-search{padding:0 16px 16px}.driver-link-grid{padding:0 16px 16px;grid-template-columns:minmax(0,1fr)}.driver-empty{padding:0 16px 16px}.driver-field-info h2{font-size:20px}}
+
+/* Ideias: leitura integral e edição (1.2.05). */
+.idea-card-open { cursor: pointer; }
+.idea-card-open:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+.idea-card-open .idea-body h3 { overflow-wrap: anywhere; }
+.idea-details-link { align-self: flex-start; padding-left: 0; border-color: transparent; color: var(--primary-text); }
+.idea-detail { display: grid; gap: 22px; min-width: 0; }
+.idea-detail h2 { font-size: 25px; line-height: 1.3; overflow-wrap: anywhere; }
+.idea-detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
+.idea-detail-meta .row { gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.idea-detail-meta svg { flex-shrink: 0; }
+.idea-detail-description { border-top: 1px solid var(--border); padding-top: 20px; }
+.idea-detail-description h3 { margin-bottom: 12px; font-size: 16px; }
+.idea-detail-description p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+.idea-editor-description { min-height: 240px; }
+@media (max-width: 600px) {
+  .idea-detail h2 { font-size: 21px; }
+  .idea-editor-description { min-height: 180px; }
+}

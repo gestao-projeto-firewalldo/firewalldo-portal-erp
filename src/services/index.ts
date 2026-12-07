@@ -420,6 +420,23 @@ export const ideasService = {
     });
     return simulate(() => idea);
   },
+  /** Autor edita a própria ideia; administradores podem editar qualquer uma. */
+  async update(id: string, input: IdeaInput): Promise<void> {
+    if (useApi()) return http.patch(`/ideas/${id}`, input);
+    const state = db();
+    const idea = state.ideas.find((item) => item.id === id);
+    if (!idea) throw new ServiceError('Ideia não encontrada.', 'NOT_FOUND');
+    if (idea.authorId !== state.currentUserId && state.viewAsRole === 'usuario') {
+      throw new ServiceError('Sem permissão para editar esta ideia.', 'FORBIDDEN');
+    }
+    mockDb.update((d) => {
+      const item = d.ideas.find((entry) => entry.id === id)!;
+      item.title = input.title;
+      item.description = input.description;
+      item.category = input.category;
+    });
+    return simulate(() => undefined);
+  },
   /** Admin muda status. API: PATCH /ideas/:id  { status } */
   async setStatus(id: string, status: IdeaStatus): Promise<void> {
     if (useApi()) return http.patch(`/ideas/${id}`, { status });
