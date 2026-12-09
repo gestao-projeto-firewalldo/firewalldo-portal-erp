@@ -87,3 +87,9 @@ Clique no cartão da ideia ou em **Ver detalhes** para abrir a descrição integ
 Publique a API atualizada antes do portal. A revisão preserva o tema misto da 1.1.18 e a remoção de “Seguir o sistema” da 1.1.19.
 
 Numeração das revisões: de 01 a 15. Após 1.2.15, o próximo ciclo começa em 1.3.01.
+
+## Revisão 1.2.06 — ordem dos atalhos do Acesso rápido
+
+Na Visão geral, com **Editar** ligado no Acesso rápido, os atalhos podem ser arrastados (mouse ou toque) para mudar a ordem, somente dentro do card. A nova ordem é salva ao soltar e vale para todos. Clicar sem arrastar continua abrindo a edição de nome, link e logo. O botão **Adicionar** permanece no fim. Nada mais foi alterado.
+
+Publique a API atualizada antes do portal.

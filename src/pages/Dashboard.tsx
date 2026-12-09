@@ -1,5 +1,5 @@
 import { TaskWorkflow } from '@/components/tasks/TaskWorkflow';
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, CheckCircle2, CircleCheck, Info, Layers, Newspaper, Pencil, Plus, RefreshCw, SquareCheck, Users } from 'lucide-react';
 import { Async, Avatar, EmptyState, ErrorState, PriorityBadge, Progress, Skeleton, SkeletonList } from '@/components/ui';
@@ -39,6 +39,68 @@ export default function Dashboard() {
   const canEditShortcuts = can('configuracoes.integracoes');
   const [editingShortcuts, setEditingShortcuts] = useState(false);
   const [shortcutForm, setShortcutForm] = useState<{ item?: Shortcut } | null>(null);
+  // V1.2.06: no modo Editar, os atalhos podem ser arrastados para mudar a ordem, só dentro do card.
+  const quickGridRef = useRef<HTMLDivElement>(null);
+  const shortcutDrag = useRef<{ id: string; x: number; y: number; moved: boolean; original: string[]; order: string[] } | null>(null);
+  const skipShortcutClick = useRef(false);
+  const [draggingShortcut, setDraggingShortcut] = useState<string | null>(null);
+  const [shortcutOrder, setShortcutOrder] = useState<string[] | null>(null);
+  const shortcutList = (() => {
+    const list = shortcutsQ.data ?? [];
+    if (!shortcutOrder) return list;
+    const pos = new Map(shortcutOrder.map((id, i) => [id, i]));
+    return [...list].sort((a, b) => (pos.get(a.id) ?? shortcutOrder.length) - (pos.get(b.id) ?? shortcutOrder.length));
+  })();
+  // Quando a lista salva volta da API na mesma ordem, a ordem local deixa de ser necessária.
+  useEffect(() => {
+    if (!shortcutOrder || draggingShortcut || !shortcutsQ.data) return;
+    if (shortcutsQ.data.map((s) => s.id).join('|') === shortcutOrder.filter((id) => shortcutsQ.data!.some((s) => s.id === id)).join('|')) setShortcutOrder(null);
+  }, [shortcutsQ.data, shortcutOrder, draggingShortcut]);
+
+  function startShortcutDrag(e: ReactPointerEvent<HTMLButtonElement>, id: string) {
+    if (e.button !== 0) return;
+    if (e.pointerType === 'mouse') e.preventDefault();
+    shortcutDrag.current = { id, x: e.clientX, y: e.clientY, moved: false, original: shortcutList.map((s) => s.id), order: shortcutList.map((s) => s.id) };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function moveShortcutDrag(e: ReactPointerEvent<HTMLButtonElement>) {
+    const drag = shortcutDrag.current;
+    if (!drag) return;
+    if (!drag.moved) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      drag.moved = true;
+      setDraggingShortcut(drag.id);
+      setShortcutOrder(drag.original);
+    }
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-shortcut-id]');
+    if (!over || !quickGridRef.current?.contains(over)) return;
+    const target = over.dataset.shortcutId;
+    if (!target || target === drag.id) return;
+    const order = [...drag.order];
+    const from = order.indexOf(drag.id);
+    const to = order.indexOf(target);
+    if (from < 0 || to < 0) return;
+    order.splice(from, 1);
+    order.splice(to, 0, drag.id);
+    drag.order = order;
+    setShortcutOrder(order);
+  }
+  async function endShortcutDrag(cancelled: boolean) {
+    const drag = shortcutDrag.current;
+    shortcutDrag.current = null;
+    if (!drag?.moved) return;
+    skipShortcutClick.current = true;
+    window.setTimeout(() => { skipShortcutClick.current = false; }, 0);
+    setDraggingShortcut(null);
+    const order = drag.order;
+    if (cancelled || order.join('|') === drag.original.join('|')) { setShortcutOrder(null); return; }
+    try {
+      await settingsService.reorderShortcuts(order);
+    } catch (err) {
+      setShortcutOrder(null);
+      toast({ tone: 'error', title: 'Não foi possível salvar a ordem', description: (err as Error).message });
+    }
+  }
 
   const tasks = tasksQ.data ?? [];
   const online = members.filter((m) => m.active && m.status === 'online');
@@ -101,10 +163,21 @@ export default function Dashboard() {
             </button>
           )}
         </div>
-        <div className={cx('quick-grid', editingShortcuts && 'editing')}>
-          {(shortcutsQ.data ?? []).map((q) =>
+        <div ref={quickGridRef} className={cx('quick-grid', editingShortcuts && 'editing')}>
+          {shortcutList.map((q) =>
             editingShortcuts ? (
-              <button key={q.id} type="button" className="quick" onClick={() => setShortcutForm({ item: q })} title={`Editar ${q.label}`}>
+              <button
+                key={q.id}
+                type="button"
+                data-shortcut-id={q.id}
+                className={cx('quick', draggingShortcut === q.id && 'dragging')}
+                onClick={() => { if (!skipShortcutClick.current) setShortcutForm({ item: q }); }}
+                onPointerDown={(e) => startShortcutDrag(e, q.id)}
+                onPointerMove={moveShortcutDrag}
+                onPointerUp={() => endShortcutDrag(false)}
+                onPointerCancel={() => endShortcutDrag(true)}
+                title={`Editar ${q.label} · arraste para mudar a ordem`}
+              >
                 <span className="quick-edit-badge" aria-hidden="true"><Pencil size={14} /></span>
                 <ShortcutLogo item={q} />
                 <span className="quick-label">{q.label}</span>

@@ -2080,6 +2080,20 @@ div.quick.empty { cursor: default; }
   color: #fff;
 }
 .quick .quick-edit-badge svg { width: 14px; height: 14px; }
+/* V1.2.06: no modo Editar, os atalhos são arrastados para mudar a ordem (só dentro do card). */
+.quick-grid.editing .quick:not(.add) {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.quick-grid.editing .quick:not(.add) img { pointer-events: none; -webkit-user-drag: none; }
+.quick-grid.editing .quick.dragging {
+  cursor: grabbing;
+  opacity: .6;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 35%, transparent);
+}
 
 /* "Projetos em andamento" acompanha a altura da coluna lateral (sem buraco vazio embaixo). */
 .dash-grid:not(.even) { align-items: stretch; }

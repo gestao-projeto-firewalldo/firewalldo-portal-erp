@@ -519,6 +519,15 @@ export const settingsService = {
     mockDb.update(d => { d.shortcuts = d.shortcuts.filter(s => s.id !== id); });
     return simulate(() => undefined);
   },
+  /** V1.2.06: muda só a ordem dos atalhos (arrastar e soltar). API: PUT /settings/shortcuts/order */
+  async reorderShortcuts(ids: string[]): Promise<Shortcut[]> {
+    if (useApi()) return http.request('/settings/shortcuts/order', { method: 'PUT', body: JSON.stringify({ ids }) });
+    mockDb.update((d) => {
+      const pos = new Map(ids.map((id, i) => [id, i]));
+      d.shortcuts = [...d.shortcuts].sort((a, b) => (pos.get(a.id) ?? ids.length) - (pos.get(b.id) ?? ids.length));
+    });
+    return simulate(() => db().shortcuts);
+  },
   /** API: PUT /settings/shortcuts */
   async saveShortcuts(list: Shortcut[]): Promise<Shortcut[]> {
     if (useApi()) return http.request('/settings/shortcuts', { method: 'PUT', body: JSON.stringify(list) });
